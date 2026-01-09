@@ -7,3 +7,5 @@ logs/
 .DS_Store
 uploads/*
 !uploads/readme.md
+database/*
+!database/data.json
