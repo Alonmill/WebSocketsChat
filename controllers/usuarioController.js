@@ -3,6 +3,21 @@ const { response, request } = require('express');
 const bcrypt = require("bcryptjs");
 const Usuario = require('../models/usuario');
 
+const usuarioGetId = async(req = request, res = response) => { 
+    const { id } = req.params;
+
+    const usuario = await Usuario.findById(id);
+    if ( !usuario ) {
+        return res.status(404).json({
+            msg: "No se encontro el usuario"
+        })
+    }
+
+    res.json( {
+        usuario
+    })
+}
+
 const usuariosGet = async(req = request, res = response) => {
     
     const { limite = 5, desde } = req.query;
@@ -97,5 +112,6 @@ module.exports = {
     usuarioDelete,
     usuarioPatch,
     usuarioPost,
-    usuarioPut
+    usuarioPut,
+    usuarioGetId
 };

@@ -1,13 +1,51 @@
+
 //Referencias HTML
-const txtUid = document.querySelector("#txtUid")
 const txtMensaje = document.querySelector("#txtMensaje")
 const ulUsuarios = document.querySelector("#ulUsuarios")
 const ulMensaje = document.querySelector("#ulMensaje")
 const btnSalir = document.querySelector("#btnSalir")
+const chatCompleto = document.querySelector("#chatCompleto")
+const chatPrivado = document.querySelector("#chatPrivado")
+const ulUsuariosChatPrivado = document.querySelector("#usuarios-chat-privado");
 
 let usuario = null;
 let socket = null;
+let usuarioPrivadoActivo = null;
+let usuarioPrivadoNombre = null;
+let usuarioPrivadoImg = null;
+const claveLocalPriv = "chat_privado";
+const claveLocalCompl = "chat_completo";
 
+let estadoChat = "completo";
+const mensajesTipo = {
+    completo: [],
+    usuariosChatprivado: [],
+    privado: {}
+}
+
+const cargarDesdeLocalStoragePrivado = () =>{
+    const data  = localStorage.getItem(claveLocalPriv);
+    if( !data ) return
+    mensajesTipo.privado = JSON.parse(data);
+}
+
+const cargarDesdeLocalStorageCompleto = () => {
+    const data = localStorage.getItem(claveLocalCompl);
+    if ( !data ) return;
+
+    mensajesTipo.completo = JSON.parse(data);
+}
+
+cargarDesdeLocalStoragePrivado();
+cargarDesdeLocalStorageCompleto();
+
+const guardarLocalStoragePrivado = () => {
+    localStorage.setItem(claveLocalPriv, JSON.stringify(mensajesTipo.privado));
+}
+
+const guardarLocalStorageCompleto = () => {
+    localStorage.setItem(claveLocalCompl, JSON.stringify(mensajesTipo.completo));
+}
 
 const validarJWT = async() => {
     const token = localStorage.getItem("token") || "";
@@ -48,61 +86,230 @@ const conectarSocket = async() => {
 
     socket.on("usuarios-activos", dibujarUsuario)
 
-    socket.on("mensaje-privado", (payload) => {
-        console.log(payload)
+    socket.on("usuarios-activos-chatPrivado", (usuarios) => {
+        mensajesTipo.usuariosChatprivado.length = 0;
+        mensajesTipo.usuariosChatprivado.push(...usuarios);
+
+        if (estadoChat === "privado") {
+            renderMensaje("privado")
+        }
+    });
+
+    socket.on("mensaje-privado", (mensaje) => {
+        guardarMensajePrivado(mensaje);
+
+        if ( estadoChat === "privado" ) {
+            renderMensaje("privado");
+        }
     })
+    
+}
+
+const guardarMensajePrivado = (mensajes) => {
+    const mensaje = mensajes;
+    const clave = usuario.uid === mensaje.de.id ? mensaje.para.uid : mensaje.de.id;
+
+    if( !mensajesTipo.privado[clave]) {
+        mensajesTipo.privado[clave] = {
+            usuario: {
+                nombre: usuario.uid === mensaje.de.id ? mensaje.para.nombre : mensaje.de.nombre,
+                img: usuario.uid === mensaje.de.id ? mensaje.para.img : mensaje.img
+            },
+            mensajes: []
+        }
+    }
+
+    mensajesTipo.privado[clave].mensajes.push({mensaje: mensaje.mensaje, de: mensaje.de.id})
+    guardarLocalStoragePrivado();
+    const ultimos10Msg = mensajesTipo.privado[clave].mensajes;
+    if ( ultimos10Msg.length > 10) {
+        ultimos10Msg.splice(0, ultimos10Msg.length - 10)
+    }
+
 }
 
 const dibujarMensajes = (mensajes) => {
-    let mensajeHtml = "";
-    mensajes.forEach(({mensaje, nombre}) => {
-        mensajeHtml += 
-        `<li>
-            <p>
-                <span class="text-primary">${nombre}:</span>
-                <span">${mensaje}</span>
-            </p>
-        </li>`
-    })
-
-    ulMensaje.innerHTML = mensajeHtml;
+        mensajesTipo.completo = mensajes;
+        guardarLocalStorageCompleto();
+        if (estadoChat === "completo") {
+            renderMensaje("completo");
+        }  
 }
+
+
+const renderMensaje = (tipo) => {
+    ulMensaje.innerHTML = "";
+    ulUsuariosChatPrivado.innerHTML = "";
+
+    if (tipo === "completo") {
+        
+        mensajesTipo["completo"].forEach(elem => {
+             const li = document.createElement("li")
+            const img = document.createElement("img");
+            const nombre = document.createElement("span");
+            const msg = document.createElement("span");
+    
+            img.src = elem.img;
+            img.className = "imgMsg";
+            nombre.textContent = tipo === "completo" ? elem.nombre + ":" : elem.de.nombre + ":";
+            nombre.className = "nombreMsg"
+            msg.textContent = elem.mensaje;
+            msg.className = "chatMsg"
+        
+            if (elem.uid === usuario.uid) {
+                li.classList.add("mio");
+                img.style.display = "none";
+            }
+    
+            li.appendChild(img);
+            li.appendChild(nombre);
+            li.appendChild(msg);
+    
+            ulMensaje.appendChild(li);
+        })
+    } else if ( tipo === "privado") {
+        const conversacion = mensajesTipo.privado[usuarioPrivadoActivo];
+        if (!conversacion) return;
+
+        conversacion.mensajes.forEach(msg => {
+            const li = document.createElement("li");
+
+            const nombre = document.createElement("span");
+            nombre.textContent = usuario.uid === msg.de ? "Yo" : conversacion.usuario.nombre + ":"
+            nombre.className = "nombreMsg";
+            const img = document.createElement("img");
+            img.src = conversacion.usuario.img;
+            img.className = "imgMsg"
+
+            const texto = document.createElement("span");
+            texto.textContent = msg.mensaje;
+
+            if (msg.de === usuario.uid) {
+                li.classList.add("mio");
+                img.style.display = "none"
+            }
+
+            li.appendChild(img);
+            li.appendChild(nombre);
+            li.appendChild(texto);
+
+            ulMensaje.appendChild(li)
+        })
+
+
+    } else if (tipo === "usuariosChatprivado") {
+        mensajesTipo.usuariosChatprivado.forEach(elem => {
+            const li = document.createElement("li");
+            const img = document.createElement("img");
+            img.src =  elem.img;
+            img.className = "avatarPrivado";
+            const nombre = document.createElement("span")
+            nombre.textContent = elem.nombre;
+
+            li.appendChild(img);
+            li.appendChild(nombre);
+
+            ulUsuariosChatPrivado.appendChild(li);
+
+            li.addEventListener("click", async() => {
+                usuarioPrivadoActivo = elem.uid;
+                usuarioPrivadoNombre = elem.nombre;
+                usuarioPrivadoImg = elem.img
+
+                estadoChat = "privado";
+                if ( mensajesTipo.privado[usuarioPrivadoActivo] ) {
+                    renderMensaje("privado");
+                }
+            })
+        })
+    } else {
+        console.log("no se encontro el tipo de mensaje")
+    }
+    
+}
+
 
 const dibujarUsuario = (usuarios) => {
-    let usersHtml = "";
+    ulUsuarios.innerHTML = "";
     usuarios.forEach( user => {
-        usersHtml += 
-        `<li>
-            <p>
-                <h5 class="text-success">${user.nombre}</h5>
-                <span class="fs-6 text-muted">${user.uid}</span>
-            </p>
-        </li>`
-    });
+        const li = document.createElement("li")
+        const img = document.createElement("img")
+        img.src =  user.img;
+        img.className = "avatar";
 
-    ulUsuarios.innerHTML = usersHtml;
+        const nombre = document.createElement("span")
+        nombre.textContent = user.nombre
+
+        const uid = document.createElement("small")
+         uid.textContent = user.uid;
+        
+
+        li.appendChild(img);
+        li.appendChild(nombre)
+        li.appendChild(uid)
+
+        ulUsuarios.appendChild(li)
+    });
 }
 
-txtMensaje.addEventListener("keyup", ({keyCode}) => {
-   const mensaje = txtMensaje.value.trim()
-   const uid = txtUid.value.trim()
 
-   if( keyCode !== 13 || mensaje.length === 0 ) return; 
+txtMensaje.addEventListener("keyup", ({keyCode}) => {
+    const msgValue = txtMensaje.value.trim()
+
+   if( keyCode !== 13 || msgValue.length === 0 ) return; 
     
-   
-    socket.emit("enviar-mensaje", {mensaje, uid}, (info) => {
+   if ( !estadoChat === "completo" && !usuarioPrivadoActivo) {
+    alert("Seleccione un usuario para chatear");
+    return
+   }
+
+   const mensaje = {
+    de: {
+        nombre: usuario.nombre,
+        id: usuario.uid
+    },
+    para: {
+        nombre: usuarioPrivadoNombre,
+        uid: usuarioPrivadoActivo,
+        img: usuarioPrivadoImg
+    },
+    mensaje: msgValue,
+    tipo: "privado",
+    img: usuario.img
+   }
+
+   guardarMensajePrivado(mensaje)
+   if ( estadoChat === "privado" && usuarioPrivadoActivo) {
+       renderMensaje("privado")
+   }
+
+   if ( estadoChat === "completo") {
+        usuarioPrivadoActivo = null;
+   }
+
+    socket.emit("enviar-mensaje", mensaje, (info) => {
         if ( info ) alert(info);
     });
 
     txtMensaje.value = "";
-    txtUid.value = "";
 })
+
 
 btnSalir.addEventListener("click", () => {
     window.location = "index.html";
 })
 
+chatCompleto.addEventListener("click", () => {
+    estadoChat = "completo";
+    usuarioPrivadoActivo = null
+    renderMensaje("completo")
+})
 
+chatPrivado.addEventListener("click", () => {
+   estadoChat = "privado";
+   renderMensaje("usuariosChatprivado")
+
+})
 
 const main = async() => {
     await validarJWT();

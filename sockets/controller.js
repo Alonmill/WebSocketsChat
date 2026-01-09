@@ -7,6 +7,7 @@ const socketController = async( socket, io ) => {
     const token = socket.handshake.headers["x-token"];
     const usuario = await comprobarJWT( token );
 
+
     if(!usuario) {
         return socket.disconnect();
     }
@@ -14,10 +15,11 @@ const socketController = async( socket, io ) => {
     //agregar usuario conectado
     chatMensajes.conectarUsuario( usuario );
     io.emit("usuarios-activos", chatMensajes.usuarioArr );
+    io.emit("usuarios-activos-chatPrivado", chatMensajes.usuarioArr);
     socket.emit("recibir-mensaje", chatMensajes.ultimos10);
 
     //conectarlo a una sala especial
-    socket.join( usuario.id );
+    socket.join( usuario.id )
 
     //limpiar cuando alguien se desconecta
     socket.on("disconnect", () => {
@@ -25,16 +27,32 @@ const socketController = async( socket, io ) => {
         io.emit("usuarios-activos", chatMensajes.usuarioArr );
     })
 
-    socket.on("enviar-mensaje", async({uid, mensaje}, callback) => {
+    // socket.on("abrir-chat-privado", (uid) => {
+    //     const roomPrivada = [usuario.id, uid].sort().join("-");
+    //     socket.join( roomPrivada );
+    // })
+
+    socket.on("enviar-mensaje", async({ mensaje, img, de, para}, callback) => {
+        // const roomPrivada = [usuario.id, uid].sort().join("-");
+        
         try {
-            if ( uid ) {
-                const usuarioDB = await Usuario.findById( uid );
+            if ( para.uid ) {
+                const usuarioDB = await Usuario.findById( para.uid );
                 if (usuarioDB) {
-                   return socket.to( uid ).emit("mensaje-privado", {de: usuario.nombre, mensaje})
+                    
+                    return socket.to( para.uid ).emit("mensaje-privado", {
+                        de,
+                        para,
+                        mensaje,
+                        tipo: "privado",
+                        img,
+                        
+                    })
                 }
             }
-
-            chatMensajes.enviarMensaje( usuario.uid, usuario.nombre, mensaje);
+            
+            chatMensajes.enviarMensaje( usuario.id, usuario.nombre, mensaje, usuario.img);
+            
             io.emit("recibir-mensaje", chatMensajes.ultimos10);
 
         } catch (error) {
@@ -42,7 +60,6 @@ const socketController = async( socket, io ) => {
             callback("el id que mandaste no pertenece a ningun usuario")
         }
     })
-
 }
 
 

@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const { body, param, query } = require("express-validator");
-const {usuariosGet, usuarioDelete, usuarioPatch, usuarioPost, usuarioPut} = require('../controllers/usuarioController');
+const {usuariosGet, usuarioDelete, usuarioPatch, usuarioPost, usuarioPut, usuarioGetId} = require('../controllers/usuarioController');
 
 
 const { validarCampos,
@@ -19,6 +19,14 @@ router.get("/", [
     query("desde").optional().isNumeric().withMessage("Solo valores numericos"),
     validarCampos,
 ],usuariosGet)
+
+
+router.get("/:id", [
+    param("id")
+    .isMongoId().withMessage("No es un id Valido")
+    .custom( existeUsuarioPorId ),
+    validarCampos
+], usuarioGetId);
 
 router.post("/", [
     body("correo")
