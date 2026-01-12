@@ -25,8 +25,6 @@ const usuariosGet = async(req = request, res = response) => {
     const respuesta = await Promise.all([
         Usuario.countDocuments({ estado: true }),
         Usuario.find({ estado: true})
-            .limit(limite)
-            .skip(desde)
     ])
     
     const [total, usuarios] = respuesta;

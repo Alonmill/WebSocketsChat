@@ -18,7 +18,8 @@ class Server {
             categorias: "/api/categorias",
             productos:  "/api/productos",
             buscar:     "/api/buscar",
-            uploads:    "/api/uploads"
+            uploads:    "/api/uploads",
+            chat:       "/api/chat",
         }
 
 
@@ -57,6 +58,7 @@ class Server {
        this.app.use(this.path.usuarios, require('../routes/usuarios'));
        this.app.use(this.path.categorias, require("../routes/categorias"));
        this.app.use(this.path.productos, require("../routes/productos")); 
+       this.app.use(this.path.chat, require("../routes/chats"));
 
        this.app.use((req, res) => {
         res.status(404).send("No se encontro este endpoint");

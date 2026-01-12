@@ -1,5 +1,6 @@
 const { comprobarJWT } = require("../helpers");
 const  {ChatMensajes, Usuario} = require("../models");
+const {  guardarMensajeCompleto, guardarMensajePrivado, ObtenerOCrearConversacionPrivado } = require("../services/chat-services");
 
 const chatMensajes = new ChatMensajes();
 
@@ -16,7 +17,6 @@ const socketController = async( socket, io ) => {
     chatMensajes.conectarUsuario( usuario );
     io.emit("usuarios-activos", chatMensajes.usuarioArr );
     io.emit("usuarios-activos-chatPrivado", chatMensajes.usuarioArr);
-    socket.emit("recibir-mensaje", chatMensajes.ultimos10);
 
     //conectarlo a una sala especial
     socket.join( usuario.id )
@@ -39,21 +39,31 @@ const socketController = async( socket, io ) => {
             if ( para.uid ) {
                 const usuarioDB = await Usuario.findById( para.uid );
                 if (usuarioDB) {
-                    
+                   const conversacion  = await  ObtenerOCrearConversacionPrivado(de.id, para.uid)
+
+                    await guardarMensajePrivado(conversacion._id, de.id, mensaje)
                     return socket.to( para.uid ).emit("mensaje-privado", {
                         de,
                         para,
                         mensaje,
                         tipo: "privado",
-                        img,
-                        
+                        img,  
                     })
                 }
             }
+
+            const nuevoMensaje = {
+                mensaje,
+                uid: usuario.id,
+                nombre: usuario.nombre,
+                img: usuario.img
+            
+            }
             
             chatMensajes.enviarMensaje( usuario.id, usuario.nombre, mensaje, usuario.img);
-            
-            io.emit("recibir-mensaje", chatMensajes.ultimos10);
+            await guardarMensajeCompleto(usuario.id, mensaje);
+
+            io.emit("recibir-mensaje", nuevoMensaje);
 
         } catch (error) {
             console.error(error);

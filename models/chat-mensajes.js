@@ -14,8 +14,7 @@ class Mensaje {
 
 class ChatMensajes {
     constructor() {
-        const data = fsLeer.readFileSync("./database/data.json", "utf-8");
-        this.mensajes = JSON.parse(data);
+        this.mensajes = []
         this.usuarios = {};
     }
 
@@ -31,7 +30,7 @@ class ChatMensajes {
         this.mensajes.unshift(
             new Mensaje( uid, nombre, mensaje, img)
         )
-        this.guardarDB()
+       
     }
 
     conectarUsuario( usuario ) {
@@ -42,13 +41,7 @@ class ChatMensajes {
         delete this.usuarios[id];
     }
 
-    async guardarDB() {
-        const pathDB = path.join(__dirname, "../database/data.json");
-        if ( this.mensajes.length > 10) {
-            this.mensajes.pop();
-        }
-        await fs.writeFile(pathDB, JSON.stringify(this.mensajes, null, 2));
-    }
+    
 
 }
 
